@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Hast Rekha</string>
+    <string name="tagline">Hasta Samudrika Shastra • Vedic Palmistry</string>
+    <string name="welcome_consent_title">Consent &amp; Privacy Notice</string>
+    <string name="welcome_consent_body">Your palm photographs are sent securely to Google\'s Gemini API solely for visual analysis using your personal API key. All photos and readings remain strictly on your device. Results reflect traditional Hasta Samudrika Shastra folklore and are for entertainment and self-reflection only—never medical, financial, or legal advice.</string>
+    <string name="consent_checkbox">I understand and consent to sending my palm photos to Google\'s Gemini API for entertainment-only analysis.</string>
+    <string name="begin_reading">Begin Palm Reading</string>
+    <string name="try_sample_reading">Try Sample Reading (No Key Needed)</string>
+    <string name="saved_readings">Saved Readings</string>
+    <string name="settings">Settings &amp; API Key</string>
+    <string name="privacy_policy_title">Privacy Policy</string>
+</resources>
