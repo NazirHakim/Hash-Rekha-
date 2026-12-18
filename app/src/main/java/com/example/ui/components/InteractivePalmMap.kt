@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,15 +33,17 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,8 +72,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.NormalizedPoint
 import com.example.data.model.PalmLineReading
 import com.example.data.model.PalmLineType
@@ -84,7 +89,6 @@ import kotlin.math.hypot
 fun InteractivePalmMap(
     photoPath: String,
     palmSide: PalmSide,
-    isPrimaryHand: Boolean,
     lines: List<PalmLineReading>,
     selectedLineKey: String?,
     activeNarrationId: String?,
@@ -129,68 +133,77 @@ fun InteractivePalmMap(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header Controls: Primary Badge, Adjust Lines Toggle, Reset Zoom
+        // Compact single-line action row: Adjust Lines & Reset
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                color = if (isPrimaryHand) {
-                    MaterialTheme.colorScheme.secondaryContainer
+            FilledTonalButton(
+                onClick = { isAdjustMode = !isAdjustMode },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                colors = if (isAdjustMode) {
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 },
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier
+                    .height(44.dp)
+                    .testTag("adjust_lines_toggle")
             ) {
+                Icon(
+                    imageVector = if (isAdjustMode) Icons.Outlined.Tune else Icons.Outlined.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isPrimaryHand) "${palmSide.label} • Primary" else "${palmSide.label} • Supporting",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isPrimaryHand) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    text = "Adjust Lines",
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (scale > 1.02f || panOffset != Offset.Zero) {
-                    AssistChip(
-                        onClick = {
-                            scale = 1f
-                            panOffset = Offset.Zero
-                        },
-                        label = { Text("Reset") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.CenterFocusStrong,
-                                contentDescription = "Reset zoom",
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier.testTag("map_reset_zoom_chip")
-                    )
-                }
-
-                FilterChip(
-                    selected = isAdjustMode,
-                    onClick = { isAdjustMode = !isAdjustMode },
-                    label = { Text(if (isAdjustMode) "Done Adjusting" else "Adjust Lines") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (isAdjustMode) Icons.Outlined.Tune else Icons.Outlined.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier.testTag("adjust_lines_toggle")
+            OutlinedButton(
+                onClick = {
+                    scale = 1f
+                    panOffset = Offset.Zero
+                },
+                enabled = scale > 1.02f || panOffset != Offset.Zero,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                modifier = Modifier
+                    .height(44.dp)
+                    .testTag("map_reset_zoom_chip")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CenterFocusStrong,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Reset",
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        // Filter Chips: All, Marriage, Money, Career, Life, Head, Heart
+        // Scrollable Row for Filter Chips: All, Marriage, Money, Career, Life, Head, Heart
         val filterOrder = listOf(
             PalmLineType.MARRIAGE,
             PalmLineType.SUN,
@@ -208,7 +221,13 @@ fun InteractivePalmMap(
             FilterChip(
                 selected = activeFilters.isEmpty(),
                 onClick = { activeFilters = emptySet() },
-                label = { Text("All Lines") },
+                label = {
+                    Text(
+                        text = "All Lines",
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                },
                 modifier = Modifier.testTag("filter_chip_all")
             )
             filterOrder.forEach { type ->
@@ -223,7 +242,13 @@ fun InteractivePalmMap(
                         }
                         workingLines.firstOrNull { it.lineKey == type.key }?.let { onSelectLine(it) }
                     },
-                    label = { Text(type.filterCategory) },
+                    label = {
+                        Text(
+                            text = type.filterCategory,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
                     leadingIcon = {
                         Box(
                             modifier = Modifier

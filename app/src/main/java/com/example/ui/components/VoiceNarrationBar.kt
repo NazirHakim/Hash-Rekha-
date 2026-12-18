@@ -1,9 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
@@ -29,13 +32,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.voice.NarrationLanguage
 import com.example.ui.voice.PlaybackState
 import com.example.ui.voice.VoiceUiState
+import kotlin.math.abs
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceNarrationBar(
     voiceState: VoiceUiState,
@@ -48,6 +53,7 @@ fun VoiceNarrationBar(
 ) {
     val speedOptions = listOf(0.75f, 1.0f, 1.25f, 1.5f)
     val isActive = voiceState.playbackState != PlaybackState.STOPPED
+    val fontScale = LocalDensity.current.fontScale
 
     Card(
         colors = CardDefaults.cardColors(
@@ -84,16 +90,24 @@ fun VoiceNarrationBar(
                 }
             }
 
-            // Language & Speed Controls
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Scrollable row for Language & Speed Filter Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NarrationLanguage.entries.forEach { lang ->
                     FilterChip(
                         selected = voiceState.language == lang,
                         onClick = { onSelectLanguage(lang) },
-                        label = { Text(lang.label) },
+                        label = {
+                            Text(
+                                text = lang.label,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         modifier = Modifier.testTag("voice_lang_${lang.name.lowercase()}")
                     )
                 }
@@ -101,9 +115,15 @@ fun VoiceNarrationBar(
                 speedOptions.forEach { spd ->
                     val label = if (spd == 1.0f) "1x" else "${spd}x"
                     FilterChip(
-                        selected = kotlin.math.abs(voiceState.speed - spd) < 0.05f,
+                        selected = abs(voiceState.speed - spd) < 0.05f,
                         onClick = { onSelectSpeed(spd) },
-                        label = { Text(label) },
+                        label = {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         modifier = Modifier.testTag("voice_speed_${label.replace(".", "_")}")
                     )
                 }
@@ -127,58 +147,130 @@ fun VoiceNarrationBar(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onPlayWholeReport,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("voice_play_whole_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Narrate Full Report")
-                }
+            // Responsive Narration Controls: one row when wide enough, stacked in two rows when narrow or large font
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minNarrateWidth = (180f * fontScale.coerceAtLeast(1f)).dp
+                val iconControlsWidth = 44.dp + 44.dp + 16.dp
+                val fitsSingleRow = maxWidth >= (minNarrateWidth + iconControlsWidth)
 
-                if (isActive) {
-                    FilledTonalIconButton(
-                        onClick = onTogglePlayPause,
-                        modifier = Modifier.testTag("voice_pause_resume_button")
+                if (fitsSingleRow) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (voiceState.playbackState == PlaybackState.PLAYING) {
-                                Icons.Outlined.Pause
-                            } else {
-                                Icons.Outlined.PlayArrow
-                            },
-                            contentDescription = if (voiceState.playbackState == PlaybackState.PLAYING) {
-                                "Pause narration"
-                            } else {
-                                "Resume narration"
-                            }
+                        NarrateFullReportButton(
+                            onClick = onPlayWholeReport,
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = minNarrateWidth)
+                        )
+                        PauseIconButton(
+                            isPlaying = voiceState.playbackState == PlaybackState.PLAYING,
+                            enabled = isActive,
+                            onClick = onTogglePlayPause
+                        )
+                        StopIconButton(
+                            enabled = isActive,
+                            onClick = onStop
                         )
                     }
-
-                    FilledTonalIconButton(
-                        onClick = onStop,
-                        modifier = Modifier.testTag("voice_stop_button")
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Stop,
-                            contentDescription = "Stop narration"
+                        NarrateFullReportButton(
+                            onClick = onPlayWholeReport,
+                            modifier = Modifier.fillMaxWidth()
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PauseIconButton(
+                                isPlaying = voiceState.playbackState == PlaybackState.PLAYING,
+                                enabled = isActive,
+                                onClick = onTogglePlayPause
+                            )
+                            StopIconButton(
+                                enabled = isActive,
+                                onClick = onStop
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NarrateFullReportButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        modifier = modifier
+            .height(48.dp)
+            .testTag("voice_play_whole_button")
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "Narrate Full Report",
+            fontSize = 14.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun PauseIconButton(
+    isPlaying: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(44.dp)
+            .testTag("voice_pause_resume_button")
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+            contentDescription = if (isPlaying) "Pause narration" else "Resume narration",
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun StopIconButton(
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(44.dp)
+            .testTag("voice_stop_button")
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Stop,
+            contentDescription = "Stop narration",
+            modifier = Modifier.size(20.dp)
+        )
     }
 }

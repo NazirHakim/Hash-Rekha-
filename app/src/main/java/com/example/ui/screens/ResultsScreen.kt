@@ -1,10 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,9 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,10 +55,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.NormalizedPoint
 import com.example.data.model.PalmLineReading
 import com.example.data.model.PalmMountReading
@@ -186,31 +196,17 @@ fun ResultsScreen(
                 // Voice narration bar slot (populated in Stage 4)
                 voiceBarContent?.invoke()
 
-                // Left / Right Palm Switcher for Interactive Hand Map
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    PalmSide.entries.forEachIndexed { index, side ->
-                        val isPrimary = side == report.primaryHand
-                        SegmentedButton(
-                            selected = activeSide == side,
-                            onClick = { activeSide = side },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = PalmSide.entries.size
-                            ),
-                            modifier = Modifier.testTag("hand_switch_${side.name.lowercase()}")
-                        ) {
-                            Text(if (isPrimary) "${side.label} (Primary)" else side.label)
-                        }
-                    }
-                }
+                // Compact equal-width segmented control for Left Palm / Right Palm
+                CompactPalmSegmentedControl(
+                    activeSide = activeSide,
+                    primarySide = report.primaryHand,
+                    onSelectSide = { activeSide = it }
+                )
 
                 // Interactive Palm Map
                 InteractivePalmMap(
                     photoPath = photoPath,
                     palmSide = activeSide,
-                    isPrimaryHand = activeSide == report.primaryHand,
                     lines = handDetail.lines,
                     selectedLineKey = selectedLineKey,
                     activeNarrationId = activeNarrationId,
@@ -534,6 +530,94 @@ private fun LineSummaryCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactPalmSegmentedControl(
+    activeSide: PalmSide,
+    primarySide: PalmSide,
+    onSelectSide: (PalmSide) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val goldDotColor = Color(0xFFE8C252)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(14.dp)
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            PalmSide.entries.forEach { side ->
+                val isSelected = activeSide == side
+                val isPrimary = side == primarySide
+                val tabBg = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.Transparent
+                }
+                val tabTextColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(tabBg)
+                        .clickable(role = Role.Tab) { onSelectSide(side) }
+                        .semantics {
+                            contentDescription = if (isPrimary) {
+                                "${side.label}, Primary"
+                            } else {
+                                side.label
+                            }
+                        }
+                        .testTag("hand_switch_${side.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = side.label,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tabTextColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isPrimary) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(goldDotColor)
+                                    .testTag("primary_hand_gold_dot")
+                            )
+                        }
+                    }
+                }
             }
         }
     }
