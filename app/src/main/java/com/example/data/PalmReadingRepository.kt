@@ -52,10 +52,19 @@ class PalmReadingRepository(private val context: Context) {
 
     fun setThemeMode(mode: ThemeMode) = secureKeyStore.setThemeMode(mode)
 
+    fun getModelId(): String = secureKeyStore.getModelId()
+
+    fun saveModelId(modelId: String) = secureKeyStore.saveModelId(modelId)
+
     suspend fun validatePalmPhoto(bitmap: Bitmap, expectedSide: PalmSide): PalmValidationResult {
         val key = secureKeyStore.getApiKey().orEmpty()
         if (key.isBlank()) throw GeminiException.MissingApiKey()
-        return geminiService.validatePalmPhoto(key, bitmap, expectedSide)
+        return geminiService.validatePalmPhoto(
+            apiKey = key,
+            bitmap = bitmap,
+            expectedSide = expectedSide,
+            modelId = secureKeyStore.getModelId()
+        )
     }
 
     suspend fun analyzeAndSaveReading(
@@ -78,7 +87,8 @@ class PalmReadingRepository(private val context: Context) {
                 leftBitmap = leftBitmap,
                 rightBitmap = rightBitmap,
                 leftPath = leftPath,
-                rightPath = rightPath
+                rightPath = rightPath,
+                modelId = secureKeyStore.getModelId()
             )
             saveReport(report)
             report

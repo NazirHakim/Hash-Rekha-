@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open palm silhouette + third-eye cutout inside 66dp safe zone (coords ~25..83) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M44,82 C41,74 34,67 30,61 C28,58 28,54 31,53 C34,52 37,55 40,59 L40,34 C40,31 44,31 44,34 L44,50 L46,28 C46,25 51,25 51,28 L51,49 L54,25 C54,22 59,22 59,25 L59,49 L62,28 C62,25 67,25 67,28 L67,51 L70,36 C70,33 74,34 74,37 L72,62 C71,71 67,77 64,82 Z M47,63 C51,58 59,58 63,63 C59,68 51,68 47,63 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M55,60.5 A2.5,2.5 0 1,0 55,65.5 A2.5,2.5 0 1,0 55,60.5 Z" />
+</vector>

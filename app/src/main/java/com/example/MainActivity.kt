@@ -35,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.model.PalmSide
 import com.example.ui.HastRekhaViewModel
 import com.example.ui.components.VoiceNarrationBar
+import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AnalysisScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.PalmCaptureScreen
@@ -55,6 +56,7 @@ object HastRekhaRoutes {
     const val RESULTS = "results"
     const val HISTORY = "history"
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
 }
 
 class MainActivity : ComponentActivity() {
@@ -105,6 +107,7 @@ fun HastRekhaApp(viewModel: HastRekhaViewModel = viewModel()) {
                             navController.navigate(HastRekhaRoutes.RESULTS)
                         },
                         onOpenHistory = { navController.navigate(HastRekhaRoutes.HISTORY) },
+                        onOpenAbout = { navController.navigate(HastRekhaRoutes.ABOUT) },
                         onOpenSettings = {
                             viewModel.clearBanner()
                             navController.navigate(HastRekhaRoutes.SETTINGS)
@@ -215,14 +218,23 @@ fun HastRekhaApp(viewModel: HastRekhaViewModel = viewModel()) {
                         currentApiKey = viewModel.getDecryptedApiKey(),
                         hasApiKey = uiState.hasApiKey,
                         apiKeyMasked = uiState.apiKeyMasked,
+                        currentModelId = uiState.modelId,
                         themeMode = uiState.themeMode,
                         statusMessage = uiState.statusBannerMessage,
                         onSaveApiKey = viewModel::saveApiKey,
+                        onSaveModelId = viewModel::saveModelId,
                         onSelectTheme = viewModel::setThemeMode,
                         onDeleteAllData = {
                             voiceController.stop()
                             viewModel.deleteAllData()
                         },
+                        onOpenAbout = { navController.navigate(HastRekhaRoutes.ABOUT) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(HastRekhaRoutes.ABOUT) {
+                    AboutScreen(
                         onBack = { navController.popBackStack() }
                     )
                 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Settings
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 
@@ -72,6 +74,7 @@ fun WelcomeScreen(
     onBeginReading: () -> Unit,
     onTrySample: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var showPrivacyPolicy by remember { mutableStateOf(false) }
@@ -83,7 +86,9 @@ fun WelcomeScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -97,6 +102,15 @@ fun WelcomeScreen(
                         Icon(
                             imageVector = Icons.Outlined.History,
                             contentDescription = "Saved readings"
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenAbout,
+                        modifier = Modifier.testTag("welcome_about_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "About app"
                         )
                     }
                     IconButton(

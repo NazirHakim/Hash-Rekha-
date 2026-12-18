@@ -4,13 +4,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.example.data.model.DominantHand
 import com.example.data.model.Gender
 import com.example.data.model.HandAnalysisDetail
 import com.example.data.model.HindiReadingSections
 import com.example.data.model.NormalizedPoint
 import com.example.data.model.PalmLineReading
 import com.example.data.model.PalmLineType
-import com.example.data.model.PalmMountReading
 import com.example.data.model.PalmReadingReport
 import com.example.data.model.PalmSide
 import com.example.data.model.PalmValidationResult
@@ -26,6 +26,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -64,7 +66,8 @@ class GeminiApiService(private val context: Context) {
     suspend fun validatePalmPhoto(
         apiKey: String,
         bitmap: Bitmap,
-        expectedSide: PalmSide
+        expectedSide: PalmSide,
+        modelId: String = DEFAULT_MODEL_ID
     ): PalmValidationResult = withContext(Dispatchers.IO) {
         ensurePreconditions(apiKey)
 
@@ -82,23 +85,17 @@ class GeminiApiService(private val context: Context) {
                - A RIGHT palm has the thumb on the LEFT side of the image and pinky on the RIGHT side.
                (Also allow for minor wrist rotation, and if uncertain set detectedHand to "unknown".)
 
-            Return strictly JSON matching this schema:
-            {
-              "isValidPalm": true or false,
-              "detectedHand": "left" | "right" | "unknown",
-              "isBlurry": true or false,
-              "confidence": 0.0 to 1.0,
-              "feedbackMessage": "Short, polite, specific message. If valid and matching $expectedText, say e.g. 'Clear ${expectedSide.shortLabel} palm detected.' If blurry, not a palm, or wrong hand, clearly ask for a retake explaining why."
-            }
+            Provide a short, polite, specific feedbackMessage. If valid and matching $expectedText, confirm clearly. If blurry, not a palm, or wrong hand, clearly ask for a retake explaining why.
         """.trimIndent()
 
         val requestJson = buildGenerateContentBody(
             prompt = prompt,
             images = listOf(imageB64),
-            temperature = 0.1
+            temperature = 0.1,
+            responseSchema = buildValidationResponseSchema()
         )
 
-        val rawText = executeGeminiCall(apiKey, requestJson)
+        val rawText = executeGeminiCall(apiKey, modelId, requestJson)
         val cleaned = extractJsonObject(rawText)
         val adapter = moshi.adapter(PalmValidationResult::class.java)
         adapter.fromJson(cleaned)
@@ -111,7 +108,8 @@ class GeminiApiService(private val context: Context) {
         leftBitmap: Bitmap,
         rightBitmap: Bitmap,
         leftPath: String,
-        rightPath: String
+        rightPath: String,
+        modelId: String = DEFAULT_MODEL_ID
     ): PalmReadingReport = withContext(Dispatchers.IO) {
         ensurePreconditions(apiKey)
 
@@ -151,72 +149,17 @@ class GeminiApiService(private val context: Context) {
                "life" (Life Line / Jeevan Rekha), "head" (Head Line / Mastishk Rekha), "heart" (Heart Line / Hridaya Rekha), "fate" (Fate Line / Bhagya Rekha), "sun" (Sun Line / Surya Rekha), "marriage" (Marriage Line / Vivah Rekha).
             6. Cover mounts (Guru/Jupiter, Shani/Saturn, Surya/Sun, Budha/Mercury, Shukra/Venus, Chandra/Moon, Mangal/Mars), hand shape (elemental type), and finger features on both hands.
             7. Provide natural, respectful Hindi (Devanagari script) narration summaries in "hindiSections" so the user can listen in Hindi.
-
-            Return strictly valid JSON with this exact structure:
-            {
-              "primaryHand": "${primaryHand.name.lowercase()}",
-              "leftHand": {
-                "handShape": "string",
-                "fingerFeatures": "string",
-                "lines": [
-                  {
-                    "lineKey": "life",
-                    "displayName": "Life Line",
-                    "sanskritName": "Jeevan Rekha",
-                    "isVisible": true,
-                    "visibilityConfidence": 0.9,
-                    "points": [{"x": 0.3, "y": 0.5}, {"x": 0.4, "y": 0.7}],
-                    "observed": "string",
-                    "traditionalMeaning": "string"
-                  }
-                ],
-                "mounts": [
-                  {
-                    "name": "Guru Parvat (Mount of Jupiter)",
-                    "prominence": "Balanced | Prominent | Subtle | Unclear",
-                    "observed": "string",
-                    "meaning": "string"
-                  }
-                ]
-              },
-              "rightHand": {
-                "handShape": "string",
-                "fingerFeatures": "string",
-                "lines": [ ... same 6 line keys ... ],
-                "mounts": [ ... ]
-              },
-              "sections": {
-                "traditionConventionNote": "string",
-                "personality": "string",
-                "career": "string",
-                "money": "string",
-                "marriageAndRelationships": "string",
-                "generalVitality": "string",
-                "strengths": "string",
-                "cautions": "string",
-                "leftVsRightComparison": "string"
-              },
-              "hindiSections": {
-                "overview": "string in Hindi Devanagari",
-                "personality": "string in Hindi Devanagari",
-                "career": "string in Hindi Devanagari",
-                "money": "string in Hindi Devanagari",
-                "marriageAndRelationships": "string in Hindi Devanagari",
-                "generalVitality": "string in Hindi Devanagari",
-                "strengths": "string in Hindi Devanagari",
-                "cautions": "string in Hindi Devanagari",
-                "leftVsRightComparison": "string in Hindi Devanagari"
-              }
-            }
+            8. Set primaryHand to "${primaryHand.name.lowercase()}".
         """.trimIndent()
 
         val requestJson = buildGenerateContentBody(
             prompt = prompt,
             images = listOf(leftB64, rightB64),
-            temperature = 0.35
+            temperature = 0.35,
+            responseSchema = buildAnalysisResponseSchema()
         )
 
-        val rawText = executeGeminiCall(apiKey, requestJson)
+        val rawText = executeGeminiCall(apiKey, modelId, requestJson)
         val cleaned = extractJsonObject(rawText)
         val adapter = moshi.adapter(GeminiAnalysisPayload::class.java)
         val payload = adapter.fromJson(cleaned)
@@ -276,7 +219,7 @@ class GeminiApiService(private val context: Context) {
             Gender.MALE -> PalmSide.RIGHT
             Gender.FEMALE -> PalmSide.LEFT
             Gender.PREFER_NOT_TO_SAY -> {
-                if (profile.dominantHand == com.example.data.model.DominantHand.LEFT) PalmSide.LEFT
+                if (profile.dominantHand == DominantHand.LEFT) PalmSide.LEFT
                 else PalmSide.RIGHT
             }
         }
@@ -294,37 +237,10 @@ class GeminiApiService(private val context: Context) {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private fun buildGenerateContentBody(
-        prompt: String,
-        images: List<String>,
-        temperature: Double
-    ): String {
-        val partsBuilder = StringBuilder()
-        partsBuilder.append("{\"text\":").append(org.json.JSONObject.quote(prompt)).append("}")
-        for (b64 in images) {
-            partsBuilder.append(",{\"inlineData\":{\"mimeType\":\"image/jpeg\",\"data\":\"")
-                .append(b64)
-                .append("\"}}")
-        }
-        return """
-            {
-              "contents": [
-                {
-                  "role": "user",
-                  "parts": [$partsBuilder]
-                }
-              ],
-              "generationConfig": {
-                "temperature": $temperature,
-                "responseMimeType": "application/json"
-              }
-            }
-        """.trimIndent()
-    }
-
-    private fun executeGeminiCall(apiKey: String, jsonBody: String): String {
+    private fun executeGeminiCall(apiKey: String, modelId: String, jsonBody: String): String {
+        val url = endpointForModel(modelId)
         val request = Request.Builder()
-            .url(ENDPOINT_URL)
+            .url(url)
             .addHeader("x-goog-api-key", apiKey.trim())
             .addHeader("Content-Type", "application/json")
             .post(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType()))
@@ -332,11 +248,11 @@ class GeminiApiService(private val context: Context) {
 
         val response = try {
             client.newCall(request).execute()
-        } catch (e: UnknownHostException) {
+        } catch (_: UnknownHostException) {
             throw GeminiException.NoInternet()
-        } catch (e: SocketTimeoutException) {
+        } catch (_: SocketTimeoutException) {
             throw GeminiException.ParseOrServiceError("Request timed out while contacting Gemini. Please check your connection and try again.")
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             throw GeminiException.NoInternet()
         }
 
@@ -362,51 +278,306 @@ class GeminiApiService(private val context: Context) {
             }
         }
 
-        return try {
-            val root = org.json.JSONObject(bodyString)
-            val candidates = root.optJSONArray("candidates")
-            if (candidates == null || candidates.length() == 0) {
-                throw GeminiException.ParseOrServiceError("Gemini returned no analysis candidates. Please retake a clearer photo.")
-            }
-            val content = candidates.getJSONObject(0).getJSONObject("content")
-            val parts = content.getJSONArray("parts")
-            val textBuilder = StringBuilder()
-            for (i in 0 until parts.length()) {
-                textBuilder.append(parts.getJSONObject(i).optString("text", ""))
-            }
-            textBuilder.toString()
-        } catch (e: GeminiException) {
-            throw e
-        } catch (e: Exception) {
-            throw GeminiException.ParseOrServiceError("Unexpected response format from Gemini.")
-        }
+        return extractTextFromResponseJson(bodyString)
     }
 
     private fun extractErrorMessage(body: String): String {
         return runCatching {
-            org.json.JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+            JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
         }.getOrDefault("")
     }
 
-    private fun extractJsonObject(raw: String): String {
-        val trimmed = raw.trim()
-        val withoutFences = trimmed
-            .removePrefix("```json")
-            .removePrefix("```")
-            .removeSuffix("```")
-            .trim()
-        val start = withoutFences.indexOf('{')
-        val end = withoutFences.lastIndexOf('}')
-        return if (start >= 0 && end > start) {
-            withoutFences.substring(start, end + 1)
-        } else {
-            withoutFences
-        }
-    }
-
     companion object {
-        private const val MODEL_ID = "gemini-2.5-flash"
-        private const val ENDPOINT_URL =
-            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL_ID:generateContent"
+        /**
+         * Single source of truth for the default Gemini model used across photo verification and full analysis.
+         */
+        const val DEFAULT_MODEL_ID = "gemini-3.5-flash-lite"
+
+        val MODEL_PRESETS = listOf(
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash"
+        )
+
+        fun normalizeModelId(rawModelId: String?): String {
+            val cleaned = rawModelId.orEmpty()
+                .trim()
+                .removePrefix("models/")
+                .trim()
+            return cleaned.ifBlank { DEFAULT_MODEL_ID }
+        }
+
+        fun endpointForModel(modelId: String): String {
+            val clean = normalizeModelId(modelId)
+            return "https://generativelanguage.googleapis.com/v1beta/models/$clean:generateContent"
+        }
+
+        internal fun buildGenerateContentBody(
+            prompt: String,
+            images: List<String>,
+            temperature: Double,
+            responseSchema: JSONObject? = null
+        ): String {
+            val parts = JSONArray()
+            for (b64 in images) {
+                parts.put(
+                    JSONObject().put(
+                        "inlineData",
+                        JSONObject()
+                            .put("mimeType", "image/jpeg")
+                            .put("data", b64)
+                    )
+                )
+            }
+            parts.put(JSONObject().put("text", prompt))
+
+            val content = JSONObject()
+                .put("role", "user")
+                .put("parts", parts)
+
+            val genConfig = JSONObject()
+                .put("temperature", temperature)
+                .put("responseMimeType", "application/json")
+            if (responseSchema != null) {
+                genConfig.put("responseSchema", responseSchema)
+            }
+
+            return JSONObject()
+                .put("contents", JSONArray().put(content))
+                .put("generationConfig", genConfig)
+                .toString()
+        }
+
+        internal fun extractTextFromResponseJson(bodyString: String): String {
+            return try {
+                val root = JSONObject(bodyString)
+                val promptFeedback = root.optJSONObject("promptFeedback")
+                val blockReason = promptFeedback?.optString("blockReason").orEmpty()
+                if (blockReason.isNotBlank()) {
+                    throw GeminiException.ParseOrServiceError("Request was blocked ($blockReason). Please retake a clear, well-lit palm photo.")
+                }
+
+                val candidates = root.optJSONArray("candidates")
+                if (candidates == null || candidates.length() == 0) {
+                    throw GeminiException.ParseOrServiceError("Gemini returned no analysis candidates. Please retake a clearer photo.")
+                }
+
+                val firstCandidate = candidates.getJSONObject(0)
+                val finishReason = firstCandidate.optString("finishReason", "")
+                if (finishReason == "SAFETY" || finishReason == "RECITATION") {
+                    throw GeminiException.ParseOrServiceError("Gemini stopped generating ($finishReason). Please retake a clear palm photo.")
+                }
+
+                val content = firstCandidate.optJSONObject("content")
+                    ?: throw GeminiException.ParseOrServiceError("Gemini returned an empty response. Please try again.")
+                val parts = content.optJSONArray("parts")
+                    ?: throw GeminiException.ParseOrServiceError("Gemini returned no content parts. Please try again.")
+
+                val textBuilder = StringBuilder()
+                for (i in 0 until parts.length()) {
+                    val part = parts.getJSONObject(i)
+                    // Gemini 3.x models may include reasoning parts marked with "thought": true; exclude them from JSON parsing
+                    if (!part.optBoolean("thought", false)) {
+                        textBuilder.append(part.optString("text", ""))
+                    }
+                }
+                val result = textBuilder.toString()
+                if (result.isBlank()) {
+                    throw GeminiException.ParseOrServiceError("Gemini returned empty output. Please try again.")
+                }
+                if (finishReason == "MAX_TOKENS") {
+                    // Still allow extractJsonObject if complete, otherwise Moshi error is caught cleanly
+                }
+                result
+            } catch (e: GeminiException) {
+                throw e
+            } catch (_: Exception) {
+                throw GeminiException.ParseOrServiceError("Unexpected response format from Gemini.")
+            }
+        }
+
+        internal fun extractJsonObject(raw: String): String {
+            val trimmed = raw.trim()
+            val withoutFences = trimmed
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+            val start = withoutFences.indexOf('{')
+            val end = withoutFences.lastIndexOf('}')
+            return if (start >= 0 && end > start) {
+                withoutFences.substring(start, end + 1)
+            } else {
+                withoutFences
+            }
+        }
+
+        private fun buildValidationResponseSchema(): JSONObject {
+            val props = JSONObject()
+                .put("isValidPalm", JSONObject().put("type", "BOOLEAN"))
+                .put(
+                    "detectedHand",
+                    JSONObject()
+                        .put("type", "STRING")
+                        .put("enum", JSONArray().put("left").put("right").put("unknown"))
+                )
+                .put("isBlurry", JSONObject().put("type", "BOOLEAN"))
+                .put("confidence", JSONObject().put("type", "NUMBER"))
+                .put("feedbackMessage", JSONObject().put("type", "STRING"))
+
+            return JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", props)
+                .put(
+                    "required",
+                    JSONArray()
+                        .put("isValidPalm")
+                        .put("detectedHand")
+                        .put("isBlurry")
+                        .put("confidence")
+                        .put("feedbackMessage")
+                )
+        }
+
+        private fun buildAnalysisResponseSchema(): JSONObject {
+            val pointSchema = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("x", JSONObject().put("type", "NUMBER"))
+                        .put("y", JSONObject().put("type", "NUMBER"))
+                )
+                .put("required", JSONArray().put("x").put("y"))
+
+            val lineSchema = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("lineKey", JSONObject().put("type", "STRING"))
+                        .put("displayName", JSONObject().put("type", "STRING"))
+                        .put("sanskritName", JSONObject().put("type", "STRING"))
+                        .put("isVisible", JSONObject().put("type", "BOOLEAN"))
+                        .put("visibilityConfidence", JSONObject().put("type", "NUMBER"))
+                        .put("points", JSONObject().put("type", "ARRAY").put("items", pointSchema))
+                        .put("observed", JSONObject().put("type", "STRING"))
+                        .put("traditionalMeaning", JSONObject().put("type", "STRING"))
+                )
+                .put(
+                    "required",
+                    JSONArray()
+                        .put("lineKey")
+                        .put("displayName")
+                        .put("sanskritName")
+                        .put("isVisible")
+                        .put("visibilityConfidence")
+                        .put("points")
+                        .put("observed")
+                        .put("traditionalMeaning")
+                )
+
+            val mountSchema = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("name", JSONObject().put("type", "STRING"))
+                        .put("prominence", JSONObject().put("type", "STRING"))
+                        .put("observed", JSONObject().put("type", "STRING"))
+                        .put("meaning", JSONObject().put("type", "STRING"))
+                )
+                .put("required", JSONArray().put("name").put("prominence").put("observed").put("meaning"))
+
+            fun buildHandSchema(): JSONObject = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("handShape", JSONObject().put("type", "STRING"))
+                        .put("fingerFeatures", JSONObject().put("type", "STRING"))
+                        .put("lines", JSONObject().put("type", "ARRAY").put("items", lineSchema))
+                        .put("mounts", JSONObject().put("type", "ARRAY").put("items", mountSchema))
+                )
+                .put("required", JSONArray().put("handShape").put("fingerFeatures").put("lines").put("mounts"))
+
+            val sectionsSchema = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("traditionConventionNote", JSONObject().put("type", "STRING"))
+                        .put("personality", JSONObject().put("type", "STRING"))
+                        .put("career", JSONObject().put("type", "STRING"))
+                        .put("money", JSONObject().put("type", "STRING"))
+                        .put("marriageAndRelationships", JSONObject().put("type", "STRING"))
+                        .put("generalVitality", JSONObject().put("type", "STRING"))
+                        .put("strengths", JSONObject().put("type", "STRING"))
+                        .put("cautions", JSONObject().put("type", "STRING"))
+                        .put("leftVsRightComparison", JSONObject().put("type", "STRING"))
+                )
+                .put(
+                    "required",
+                    JSONArray()
+                        .put("traditionConventionNote")
+                        .put("personality")
+                        .put("career")
+                        .put("money")
+                        .put("marriageAndRelationships")
+                        .put("generalVitality")
+                        .put("strengths")
+                        .put("cautions")
+                        .put("leftVsRightComparison")
+                )
+
+            val hindiSectionsSchema = JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("overview", JSONObject().put("type", "STRING"))
+                        .put("personality", JSONObject().put("type", "STRING"))
+                        .put("career", JSONObject().put("type", "STRING"))
+                        .put("money", JSONObject().put("type", "STRING"))
+                        .put("marriageAndRelationships", JSONObject().put("type", "STRING"))
+                        .put("generalVitality", JSONObject().put("type", "STRING"))
+                        .put("strengths", JSONObject().put("type", "STRING"))
+                        .put("cautions", JSONObject().put("type", "STRING"))
+                        .put("leftVsRightComparison", JSONObject().put("type", "STRING"))
+                )
+                .put(
+                    "required",
+                    JSONArray()
+                        .put("overview")
+                        .put("personality")
+                        .put("career")
+                        .put("money")
+                        .put("marriageAndRelationships")
+                        .put("generalVitality")
+                        .put("strengths")
+                        .put("cautions")
+                        .put("leftVsRightComparison")
+                )
+
+            return JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("primaryHand", JSONObject().put("type", "STRING"))
+                        .put("leftHand", buildHandSchema())
+                        .put("rightHand", buildHandSchema())
+                        .put("sections", sectionsSchema)
+                        .put("hindiSections", hindiSectionsSchema)
+                )
+                .put(
+                    "required",
+                    JSONArray()
+                        .put("primaryHand")
+                        .put("leftHand")
+                        .put("rightHand")
+                        .put("sections")
+                        .put("hindiSections")
+                )
+        }
     }
 }

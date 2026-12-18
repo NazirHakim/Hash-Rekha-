@@ -72,11 +72,22 @@ class SecureKeyStore(context: Context) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
     }
 
+    fun getModelId(): String {
+        val saved = prefs.getString(KEY_MODEL_ID, null)
+        return com.example.data.remote.GeminiApiService.normalizeModelId(saved)
+    }
+
+    fun saveModelId(modelId: String) {
+        val normalized = com.example.data.remote.GeminiApiService.normalizeModelId(modelId)
+        prefs.edit().putString(KEY_MODEL_ID, normalized).apply()
+    }
+
     fun clearAllUserData() {
         prefs.edit()
             .remove(KEY_API_CIPHERTEXT)
             .remove(KEY_API_IV)
             .remove(KEY_CONSENT_ACCEPTED)
+            .remove(KEY_MODEL_ID)
             .apply()
     }
 
@@ -110,5 +121,6 @@ class SecureKeyStore(context: Context) {
         private const val KEY_API_IV = "enc_api_iv"
         private const val KEY_CONSENT_ACCEPTED = "consent_accepted"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_MODEL_ID = "gemini_model_id"
     }
 }

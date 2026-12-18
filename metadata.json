@@ -1,5 +1,5 @@
 {
-  "name": "Hast Rekha",
+  "name": "Hast Rekha - Palm Reading",
   "description": "Indian palmistry (Hasta Samudrika Shastra) palm reading and interactive hand map app powered by Gemini.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

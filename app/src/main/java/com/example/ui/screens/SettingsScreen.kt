@@ -19,9 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -51,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.data.remote.GeminiApiService
 import com.example.ui.theme.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -59,14 +62,18 @@ fun SettingsScreen(
     currentApiKey: String,
     hasApiKey: Boolean,
     apiKeyMasked: String,
+    currentModelId: String,
     themeMode: ThemeMode,
     statusMessage: String?,
     onSaveApiKey: (String) -> Unit,
+    onSaveModelId: (String) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onDeleteAllData: () -> Unit,
+    onOpenAbout: () -> Unit,
     onBack: () -> Unit
 ) {
     var apiKeyInput by remember(currentApiKey) { mutableStateOf(currentApiKey) }
+    var modelIdInput by remember(currentModelId) { mutableStateOf(currentModelId) }
     var showKey by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -188,6 +195,94 @@ fun SettingsScreen(
                     }
                 }
 
+                // Gemini Model Card
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Gemini Model", style = MaterialTheme.typography.titleMedium)
+                        }
+
+                        Text(
+                            text = "Used for both palm photo checks and full palmistry readings. Active: $currentModelId",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GeminiApiService.MODEL_PRESETS.forEach { preset ->
+                                FilterChip(
+                                    selected = currentModelId == preset,
+                                    onClick = {
+                                        modelIdInput = preset
+                                        onSaveModelId(preset)
+                                    },
+                                    label = {
+                                        Text(
+                                            if (preset == GeminiApiService.DEFAULT_MODEL_ID) "$preset (Default)"
+                                            else preset
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("model_preset_$preset")
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = modelIdInput,
+                            onValueChange = { modelIdInput = it },
+                            label = { Text("Custom Model ID") },
+                            placeholder = { Text(GeminiApiService.DEFAULT_MODEL_ID) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_model_input")
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = {
+                                    val normalized = GeminiApiService.normalizeModelId(modelIdInput)
+                                    modelIdInput = normalized
+                                    onSaveModelId(normalized)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("settings_save_model_button")
+                            ) {
+                                Text("Save Model")
+                            }
+                            if (currentModelId != GeminiApiService.DEFAULT_MODEL_ID) {
+                                OutlinedButton(
+                                    onClick = {
+                                        modelIdInput = GeminiApiService.DEFAULT_MODEL_ID
+                                        onSaveModelId(GeminiApiService.DEFAULT_MODEL_ID)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .height(50.dp)
+                                        .testTag("settings_reset_model_button")
+                                ) {
+                                    Text("Reset")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Appearance Card
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -265,6 +360,20 @@ fun SettingsScreen(
                     }
                 }
 
+                // About Card
+                OutlinedButton(
+                    onClick = onOpenAbout,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("settings_about_button")
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("About & Disclaimer")
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
@@ -282,6 +391,7 @@ fun SettingsScreen(
                     onClick = {
                         showDeleteConfirm = false
                         apiKeyInput = ""
+                        modelIdInput = GeminiApiService.DEFAULT_MODEL_ID
                         onDeleteAllData()
                     },
                     colors = ButtonDefaults.buttonColors(

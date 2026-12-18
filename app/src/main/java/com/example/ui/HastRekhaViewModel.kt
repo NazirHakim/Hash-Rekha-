@@ -13,6 +13,7 @@ import com.example.data.model.PalmReadingReport
 import com.example.data.model.PalmSide
 import com.example.data.model.PalmValidationResult
 import com.example.data.model.UserProfile
+import com.example.data.remote.GeminiApiService
 import com.example.data.remote.GeminiException
 import com.example.ui.theme.ThemeMode
 import com.example.util.ImageUtils
@@ -52,6 +53,7 @@ data class HastRekhaUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hasApiKey: Boolean = false,
     val apiKeyMasked: String = "",
+    val modelId: String = GeminiApiService.DEFAULT_MODEL_ID,
     val profile: UserProfile = UserProfile(),
     val activeCaptureSide: PalmSide = PalmSide.LEFT,
     val leftPhotoPath: String? = null,
@@ -79,7 +81,8 @@ class HastRekhaViewModel(application: Application) : AndroidViewModel(applicatio
             consentAccepted = repository.isConsentAccepted(),
             themeMode = repository.getThemeMode(),
             hasApiKey = repository.hasApiKey(),
-            apiKeyMasked = maskKey(repository.getApiKey())
+            apiKeyMasked = maskKey(repository.getApiKey()),
+            modelId = repository.getModelId()
         )
     )
     val uiState: StateFlow<HastRekhaUiState> = _uiState.asStateFlow()
@@ -102,6 +105,17 @@ class HastRekhaViewModel(application: Application) : AndroidViewModel(applicatio
                 hasApiKey = !stored.isNullOrBlank(),
                 apiKeyMasked = maskKey(stored),
                 statusBannerMessage = if (stored.isNullOrBlank()) "API key cleared." else "API key encrypted and saved on device."
+            )
+        }
+    }
+
+    fun saveModelId(rawModelId: String) {
+        repository.saveModelId(rawModelId)
+        val savedModel = repository.getModelId()
+        _uiState.update {
+            it.copy(
+                modelId = savedModel,
+                statusBannerMessage = "Gemini model set to $savedModel."
             )
         }
     }
@@ -451,6 +465,7 @@ class HastRekhaViewModel(application: Application) : AndroidViewModel(applicatio
                     themeMode = it.themeMode,
                     hasApiKey = false,
                     apiKeyMasked = "",
+                    modelId = GeminiApiService.DEFAULT_MODEL_ID,
                     statusBannerMessage = "All photos, readings, and encrypted keys have been deleted from this device."
                 )
             }

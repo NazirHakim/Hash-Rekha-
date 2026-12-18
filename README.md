@@ -1,6 +1,6 @@
 # Hast Rekha — Hasta Samudrika Shastra (Indian Palmistry)
 
-**Hast Rekha** is a native Android application built with Kotlin, Jetpack Compose, and Material Design 3 that offers traditional Indian palmistry (*Hasta Samudrika Shastra*) readings powered by Google's Gemini Flash vision model, paired with an interactive palm line map and bilingual English/Hindi voice narration.
+**Hast Rekha** is a native Android application built with Kotlin, Jetpack Compose, and Material Design 3 that offers traditional Indian palmistry (*Hasta Samudrika Shastra*) readings powered by Google's Gemini (`gemini-3.5-flash-lite` by default, configurable in Settings), paired with an interactive palm line map and bilingual English/Hindi voice narration.
 
 ---
 
@@ -11,7 +11,8 @@
 - **Guided Dual-Palm Capture & Quality Verification**:
   - Live **CameraX** viewfinder with an anatomical Left/Right **hand-outline guide** and lighting/finger tips, plus zero-permission Android **Photo Picker** gallery import.
   - Pre-analysis photo check asks for a retake if an image is blurry, not a palm, or shows the wrong hand—never guessing.
-- **Structured Gemini Flash Analysis**:
+- **Structured Gemini Flash-Lite Analysis**:
+  - Uses `gemini-3.5-flash-lite` via `v1beta/models/{model}:generateContent` with structured JSON schema output (`responseMimeType: "application/json"` and `responseSchema`).
   - Covers **Life (Jeevan)**, **Head (Mastishk)**, **Heart (Hridaya)**, **Fate (Bhagya)**, **Sun (Surya)**, and **Marriage (Vivah)** lines, plus **Mounts (Parvat)**, **Hand Shape**, and **Finger Features**.
   - Reports Personality, Career, Money, Marriage & Relationships, General Vitality, Strengths, Cautions, and Left vs Right comparison.
   - Honestly notes when a line is faint or not clearly visible instead of inventing features.
@@ -26,7 +27,7 @@
 - **Offline Sample Reading Demo**:
   - Includes a complete interactive sample reading (*Aarav Sharma*) that works without an API key or internet connection.
 - **Privacy, Local History & Export**:
-  - User-entered Gemini API key encrypted on-device with **Android Keystore AES-256-GCM**.
+  - User-entered Gemini API key encrypted on-device with **Android Keystore AES-256-GCM**, plus customizable Gemini model selection in Settings.
   - All palm photos and saved readings stored strictly on-device in Room + private app storage, with a one-tap **Delete All Data** button.
   - Share readings as an annotated **PNG image** or a multi-page **PDF report**.
   - Deep Indigo & Gold Material 3 theme supporting Light, Dark, and System modes.
@@ -48,8 +49,9 @@ Hast Rekha **never** hardcodes an API key. Each user brings their own key:
 1. Visit [Google AI Studio](https://aistudio.google.com/) and create a Gemini API key.
 2. Open **Hast Rekha** and tap **Settings & API Key** (gear icon on the Welcome screen).
 3. Paste your key into the **Gemini API Key** field and tap **Save Encrypted**.
-4. Your key is encrypted using Android Keystore (`AES/GCM/NoPadding`) and stored locally on your device only.
-5. No key yet? Tap **Try Sample Reading (No Key Needed)** on the Welcome screen to explore the full Interactive Hand Map, voice narration, and export features offline.
+4. Optionally customize the **Gemini Model** in Settings (defaults to `gemini-3.5-flash-lite`).
+5. Your key is encrypted using Android Keystore (`AES/GCM/NoPadding`) and stored locally on your device only.
+6. No key yet? Tap **Try Sample Reading (No Key Needed)** on the Welcome screen to explore the full Interactive Hand Map, voice narration, and export features offline.
 
 ---
 
